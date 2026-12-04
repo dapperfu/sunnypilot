@@ -75,6 +75,12 @@ class ControlsExt:
 
     CC_SP.params = self.param_store.param_list
 
+    # ICBM state
+    icbm_src = sm['selfdriveStateSP'].intelligentCruiseButtonManagement
+    CC_SP.intelligentCruiseButtonManagement.state = icbm_src.state
+    CC_SP.intelligentCruiseButtonManagement.sendButton = icbm_src.sendButton
+    CC_SP.intelligentCruiseButtonManagement.vTarget = icbm_src.vTarget
+
     return CC_SP
 
   @staticmethod

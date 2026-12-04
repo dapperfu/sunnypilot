@@ -82,9 +82,9 @@ def make_sm(v_ego=25., v_cruise=V_CRUISE, enabled=True, curve_lat_accel=0., map_
   })
 
 
-def make_planner(op_long=True, pcm_cruise=True):
+def make_planner(op_long=True, pcm_cruise=True, pcm_cruise_speed=True):
   CP = structs.CarParams(openpilotLongitudinalControl=op_long, pcmCruise=pcm_cruise, brand="toyota")
-  CP_SP = structs.CarParamsSP(pcmCruiseSpeed=True)
+  CP_SP = structs.CarParamsSP(pcmCruiseSpeed=pcm_cruise_speed)
   return LongitudinalPlannerSP(CP, CP_SP, FakeMpc())
 
 
@@ -134,6 +134,18 @@ class TestSmartCruiseControlVision:
     (v_target, _), _ = run(planner, 2., curve_lat_accel=3.)
     assert planner.scc.vision.state == VisionState.disabled
     assert v_target == V_CRUISE
+
+  def test_active_with_button_management(self):
+    # stock ACC, but the set speed is driven by button presses towards vTarget
+    toggles.put("SmartCruiseControlVision", True)
+    planner = make_planner(op_long=False, pcm_cruise_speed=False)
+    (v_target, _), sm = run(planner, 2., curve_lat_accel=3.)
+    assert planner.scc.vision.state == VisionState.entering
+    assert v_target < V_CRUISE
+
+    pm = FakePubMaster()
+    planner.publish_longitudinal_plan_sp(sm, pm)
+    assert pm.sent['longitudinalPlanSP'].longitudinalPlanSP.vTarget == pytest.approx(v_target)
 
 
 class TestSmartCruiseControlMap:
@@ -239,7 +251,7 @@ class TestCruiseHelperNonPcm:
     return plan
 
   def test_set_speed_snaps_to_limit_when_assist_activates(self):
-    helper = VCruiseHelperSP()
+    helper = VCruiseHelperSP(structs.CarParams(), structs.CarParamsSP(pcmCruiseSpeed=True))
     helper.v_cruise_kph = helper.v_cruise_cluster_kph = 100.
     limit = 60 * CV.KPH_TO_MS
 
@@ -255,7 +267,7 @@ class TestCruiseHelperNonPcm:
     assert helper.v_cruise_kph == pytest.approx(60.)
 
   def test_untouched_while_assist_is_off(self):
-    helper = VCruiseHelperSP()
+    helper = VCruiseHelperSP(structs.CarParams(), structs.CarParamsSP(pcmCruiseSpeed=True))
     helper.v_cruise_kph = helper.v_cruise_cluster_kph = 100.
     helper.update_speed_limit_assist(True, self.make_plan(AssistState.disabled, 0.))
     helper.update_speed_limit_assist_v_cruise_non_pcm()

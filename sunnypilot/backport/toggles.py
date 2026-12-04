@@ -21,6 +21,7 @@ DEFAULTS: dict[str, bool] = {
   "LiveTorqueParamsToggle": False,  # self-tune lateral accel factor and friction on cars without it. read at start of drive
   "LiveTorqueParamsRelaxedToggle": False,  # let the self-tune settle with less data and wider limits. read at start of drive
   "SmartCruiseControlVision": False,  # slow down for curves the driving model sees. needs openpilot longitudinal
+  "IntelligentCruiseButtonManagement": False,  # press the car's cruise buttons to follow openpilot's speed. read at start of drive
   "SmartCruiseControlMap": False,  # slow down for curves from map data. needs openpilot longitudinal and OSM maps
 }
 
