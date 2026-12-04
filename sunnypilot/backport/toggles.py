@@ -20,10 +20,24 @@ DEFAULTS: dict[str, bool] = {
   "LateralJerkTorqueController": False,  # jerk-aware torque controller, ignored while NNLC is on. read at start of drive
   "LiveTorqueParamsToggle": False,  # self-tune lateral accel factor and friction on cars without it. read at start of drive
   "LiveTorqueParamsRelaxedToggle": False,  # let the self-tune settle with less data and wider limits. read at start of drive
+  "SmartCruiseControlVision": False,  # slow down for curves the driving model sees. needs openpilot longitudinal
+  "SmartCruiseControlMap": False,  # slow down for curves from map data. needs openpilot longitudinal and OSM maps
 }
 
 INT_DEFAULTS: dict[str, int] = {
   "BlinkerLateralReengageDelay": 0,  # seconds to keep lateral paused after the blinker turns off (Pause Lateral on Blinker)
+  "SpeedLimitMode": 1,  # 0 off, 1 information, 2 warning, 3 assist (assist needs openpilot longitudinal)
+  "SpeedLimitPolicy": 3,  # 0 car only, 1 map only, 2 car first, 3 map first, 4 lowest of both
+  "SpeedLimitOffsetType": 0,  # 0 off, 1 fixed, 2 percentage
+  "SpeedLimitValueOffset": 0,  # offset over the limit: mph or km/h when fixed, percent when percentage
+}
+
+# (min, max) for settings that aren't simply "0 or more"
+INT_RANGES: dict[str, tuple[int, int]] = {
+  "SpeedLimitMode": (0, 3),
+  "SpeedLimitPolicy": (0, 4),
+  "SpeedLimitOffsetType": (0, 2),
+  "SpeedLimitValueOffset": (-30, 30),
 }
 
 
@@ -38,9 +52,14 @@ def _read(key: str) -> str | None:
 def get_int(key: str) -> int:
   default = INT_DEFAULTS[key]
   try:
-    return max(0, int(_read(key)))
+    value = int(_read(key))
   except (TypeError, ValueError):
     return default
+
+  if key in INT_RANGES:
+    low, high = INT_RANGES[key]
+    return value if low <= value <= high else default
+  return max(0, value)
 
 
 def get_bool(key: str) -> bool:
@@ -52,3 +71,12 @@ def get_bool(key: str) -> bool:
   if value == "0":
     return False
   return default
+
+
+def put(key: str, value: bool | int) -> None:
+  if key not in DEFAULTS and key not in INT_DEFAULTS:
+    raise KeyError(key)
+
+  os.makedirs(TOGGLES_DIR, exist_ok=True)
+  with open(os.path.join(TOGGLES_DIR, key), "w") as f:
+    f.write(str(int(value)))

@@ -18,12 +18,20 @@ picked up within a few seconds, no reboot needed.
 | `LateralJerkTorqueController` | off | Jerk-aware torque controller. Ignored while NNLC is on. Read at the start of a drive |
 | `LiveTorqueParamsToggle` | off | Self-tunes lateral acceleration factor and friction on cars that don't have it stock (e.g. Subaru). Read at the start of a drive |
 | `LiveTorqueParamsRelaxedToggle` | off | Lets the self-tune settle with less data and wider limits. Needs `LiveTorqueParamsToggle`. Read at the start of a drive |
+| `SmartCruiseControlVision` | off | Slows down for curves the driving model sees ahead. Needs openpilot longitudinal control |
+| `SmartCruiseControlMap` | off | Slows down for curves from OpenStreetMap data. Needs openpilot longitudinal control and downloaded OSM maps |
 
 One setting is a number instead of `1`/`0`:
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | `BlinkerLateralReengageDelay` | 0 | Seconds to keep steering paused after the blinker turns off, when Pause Lateral Control with Blinker is on |
+| `SpeedLimitMode` | 1 | `0` off, `1` information, `2` warning, `3` assist. Assist needs openpilot longitudinal control and falls back to warning without it. Never assist on Rivian |
+| `SpeedLimitPolicy` | 3 | Where the speed limit comes from: `0` car only, `1` map only, `2` car first, `3` map first, `4` lowest of both |
+| `SpeedLimitOffsetType` | 0 | `0` none, `1` fixed, `2` percentage |
+| `SpeedLimitValueOffset` | 0 | How far over the limit to drive, -30 to 30: mph or km/h when fixed, percent when percentage |
+
+A value outside the listed range is ignored and the default is used.
 
 ```bash
 mkdir -p /data/backport_toggles
@@ -32,3 +40,25 @@ echo -n 1 > /data/backport_toggles/LeadDepartAlert
 
 The green light and lead departure alerts only fire while stopped with openpilot not engaged, and not before the car has moved once
 after start.
+
+## Speed Limit Assist
+
+The settings UI and the speed limit sign on the driving screen are part of the compiled UI and were not
+backported, so Speed Limit Assist talks through text alerts:
+
+- Cars where the car's own cruise computer holds the set speed (most Toyota, Honda): the alert asks you to
+  raise the set speed to 70 or 80 mph (120 or 130 km/h). Once it is there, openpilot follows the speed limit.
+- Cars where openpilot holds the set speed (Hyundai, GM, Volkswagen with openpilot longitudinal): the alert asks
+  you to press + or - once to accept a new limit. The set speed then follows the limit.
+
+The speed limit comes from OpenStreetMap data. No car on this branch reports its own speed limit yet, so
+policies `0` and `2` behave like "no limit" and "map" respectively.
+
+Modes `1` and `2` only log the resolved limit in `longitudinalPlanSP`; there is no sign or warning to show it.
+
+## Not backported
+
+- Anything in the settings or driving screen UI.
+- Intelligent Cruise Button Management. Without it, Smart Cruise Control and Speed Limit Assist do nothing on
+  cars that use the car's own cruise control (all Subaru).
+- Subaru stop and go: needs a panda firmware rebuild.
