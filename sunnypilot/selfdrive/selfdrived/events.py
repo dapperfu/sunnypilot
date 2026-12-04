@@ -1,4 +1,5 @@
 from cereal import log, car, custom
+import cereal.messaging as messaging
 from openpilot.sunnypilot.selfdrive.selfdrived.events_base import EventsBase, Priority, ET, Alert, \
   NoEntryAlert, ImmediateDisableAlert, EngagementAlert, NormalPermanentAlert, AlertCallbackType, wrong_car_mode_alert
 
@@ -12,6 +13,16 @@ EventNameSP = custom.OnroadEventSP.EventName
 
 # get event name from enum
 EVENT_NAME_SP = {v: k for k, v in EventNameSP.schema.enumerants.items()}
+
+
+def e2e_chime_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  # this branch's UI has no icon for these, so say which one it is
+  text = "Lead Vehicle Departed" if sm['longitudinalPlanSP'].e2eAlerts.leadDepartAlert else "Green Light"
+  return Alert(
+    text,
+    "",
+    AlertStatus.normal, AlertSize.small,
+    Priority.MID, VisualAlert.none, AudibleAlert.prompt, 3.)
 
 
 class EventsSP(EventsBase):
@@ -148,5 +159,9 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.LOW, VisualAlert.none, AudibleAlert.none, 1.),
-  }
+  },
+
+  EventNameSP.e2eChime: {
+    ET.PERMANENT: e2e_chime_alert,
+  },
 }
